@@ -1,0 +1,279 @@
+@import "tailwindcss";
+
+/* Enable class-based Dark Mode (`html.dark`) in Tailwind CSS v4 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', ui-sans-serif,
+    system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  :root {
+    --surface-canvas: #fafafa;
+    --surface-card: #ffffff;
+    --surface-subtle: #f4f4f5;
+    --border-hairline: #e4e4e7;
+    --text-primary: #09090b;
+    --text-secondary: #52525b;
+    --text-muted: #71717a;
+    --shadow-whisper: 0 1px 2px rgba(0, 0, 0, 0.03);
+    --ease-swiss: cubic-bezier(0.22, 1, 0.36, 1);
+    color-scheme: light;
+  }
+
+  html.dark {
+    --surface-canvas: #09090b;
+    --surface-card: #111113;
+    --surface-subtle: #18181b;
+    --border-hairline: #27272a;
+    --text-primary: #fafafa;
+    --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
+    --shadow-whisper: 0 1px 2px rgba(0, 0, 0, 0.25);
+    color-scheme: dark;
+  }
+
+  html {
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    transition: font-size 180ms var(--ease-swiss);
+  }
+
+  /* Elderly Large-Font Mode (persisted in localStorage['medguard.large']) */
+  html.large-mode {
+    font-size: 18.5px;
+  }
+
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    line-height: 1.55;
+    overflow-x: clip;
+  }
+
+  /* Ensure interactive controls meet >= 44px touch target height in large-font mode */
+  html.large-mode button:not([data-compact]),
+  html.large-mode a[data-ui-target],
+  html.large-mode input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([data-compact]),
+  html.large-mode select:not([data-compact]) {
+    min-height: 44px;
+  }
+
+  /* Subtle Swiss clinical scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(161, 161, 170, 0.38) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(161, 161, 170, 0.36);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(113, 113, 122, 0.56);
+  }
+
+  html.dark ::-webkit-scrollbar-thumb {
+    background-color: rgba(63, 63, 70, 0.72);
+  }
+}
+
+/* Numeric tabular alignment helper */
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+}
+
+/* Route transition: quiet fade + subtle vertical settle */
+.page-fade-enter-active {
+  transition: opacity 180ms var(--ease-swiss), transform 180ms var(--ease-swiss);
+}
+
+.page-fade-leave-active {
+  transition: opacity 120ms var(--ease-swiss), transform 120ms var(--ease-swiss);
+}
+
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(5px);
+}
+
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-3px);
+}
+
+/* Reka UI Dialog & Sheet state-driven animations */
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ui-dialog-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+
+@keyframes ui-sheet-right-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ui-sheet-right-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ui-sheet-left-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes ui-sheet-left-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+.ui-overlay[data-state="open"] {
+  animation: ui-fade-in 160ms ease-out forwards;
+}
+
+.ui-overlay[data-state="closed"] {
+  animation: ui-fade-out 130ms ease-in forwards;
+}
+
+.ui-dialog-content[data-state="open"] {
+  animation: ui-dialog-in 190ms var(--ease-swiss) forwards;
+}
+
+.ui-dialog-content[data-state="closed"] {
+  animation: ui-dialog-out 130ms ease-in forwards;
+}
+
+.ui-sheet-right[data-state="open"] {
+  animation: ui-sheet-right-in 220ms var(--ease-swiss) forwards;
+}
+
+.ui-sheet-right[data-state="closed"] {
+  animation: ui-sheet-right-out 160ms ease-in forwards;
+}
+
+.ui-sheet-left[data-state="open"] {
+  animation: ui-sheet-left-in 220ms var(--ease-swiss) forwards;
+}
+
+.ui-sheet-left[data-state="closed"] {
+  animation: ui-sheet-left-out 160ms ease-in forwards;
+}
+
+/* Understated clinical emerald live dot */
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #059669;
+  flex-shrink: 0;
+}
+
+.live-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  background-color: rgba(16, 185, 129, 0.35);
+  animation: live-dot-pulse 2.4s var(--ease-swiss) infinite;
+}
+
+@keyframes live-dot-pulse {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+/* Harmonize vue-sonner toast typography with Swiss clinical aesthetic */
+[data-sonner-toaster] {
+  font-family: var(--font-sans) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

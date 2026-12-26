@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="MedGuard 家庭智能药箱防过期与多药成分冲突预警系统，确定性规则引擎守护全家安全用药" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2318181b'/%3E%3Cpath d='M32 13l-15 6v12c0 10.2 6.4 19 15 21.4 8.6-2.4 15-11.2 15-21.4V19l-15-6z' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M32 23v16M24 31h16' stroke='%2310b981' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <title>MedGuard · 家庭智能药箱</title>
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          if (localStorage.getItem('medguard.theme') === 'dark') {
+            root.classList.add('dark');
+          }
+          if (localStorage.getItem('medguard.large') === 'true') {
+            root.classList.add('large-mode');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
