@@ -15,7 +15,7 @@
       >
         <div
           v-if="!hideHeader && (title || description || $slots.header || closable)"
-          class="flex shrink-0 items-start justify-between gap-4 border-b border-zinc-200/80 px-5 py-4 dark:border-zinc-800"
+          class="flex shrink-0 items-start justify-between gap-3 border-b border-zinc-200/80 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4 dark:border-zinc-800"
         >
           <div class="min-w-0 flex-1">
             <slot name="header">
@@ -57,13 +57,13 @@
           </VisuallyHidden>
         </template>
 
-        <div :class="bodyClass">
+        <div ref="bodyRef" :class="bodyClass">
           <slot />
         </div>
 
         <div
           v-if="$slots.footer"
-          class="flex shrink-0 items-center justify-end gap-2.5 border-t border-zinc-200/80 bg-zinc-50/60 px-5 py-3.5 dark:border-zinc-800 dark:bg-zinc-900/40"
+          :class="footerWrapperClass"
         >
           <slot name="footer" />
         </div>
@@ -73,7 +73,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import {
   DialogClose,
   DialogContent,
@@ -120,7 +120,13 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  footerClass: {
+    type: String,
+    default: '',
+  },
 })
+
+const bodyRef = ref(null)
 
 const emit = defineEmits(['update:open', 'close', 'openAutoFocus', 'closeAutoFocus'])
 
@@ -177,20 +183,37 @@ const isTailwindMaxWidth = computed(
 
 const contentClass = computed(() =>
   cn(
-    'ui-dialog-content fixed top-1/2 left-1/2 z-50 flex max-h-[88dvh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-zinc-950 shadow-2xl focus:outline-none dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-50',
-    isTailwindMaxWidth.value && ['w-[94vw]', props.maxWidth],
+    'ui-dialog-content fixed top-1/2 left-1/2 z-50 flex max-h-[92dvh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white text-zinc-950 shadow-2xl focus:outline-none sm:max-h-[88dvh] dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-50',
+    isTailwindMaxWidth.value && ['w-[calc(100vw-20px)] sm:w-[94vw]', props.maxWidth],
     props.contentClass,
   ),
 )
 
 const contentStyle = computed(() => {
   if (isTailwindMaxWidth.value) return undefined
-  return { width: `min(94vw, ${props.maxWidth})` }
+  return { width: `min(calc(100vw - 20px), ${props.maxWidth})` }
 })
 
 const bodyClass = computed(() =>
-  cn('flex-1 overflow-y-auto overscroll-contain', props.bodyPadding && 'px-5 py-4'),
+  cn('flex-1 overflow-y-auto overscroll-contain', props.bodyPadding && 'px-4 py-3.5 sm:px-5 sm:py-4'),
 )
+
+const footerWrapperClass = computed(() =>
+  cn(
+    'flex shrink-0 items-center justify-end gap-2.5 border-t border-zinc-200/80 bg-zinc-50/75 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3.5 dark:border-zinc-800 dark:bg-zinc-900/60',
+    props.footerClass,
+  ),
+)
+
+function scrollBodyToTop() {
+  if (bodyRef.value) {
+    bodyRef.value.scrollTop = 0
+  }
+}
+
+defineExpose({
+  scrollBodyToTop,
+})
 
 function handleOpenChange(nextOpen) {
   if (!nextOpen && !props.closable) return

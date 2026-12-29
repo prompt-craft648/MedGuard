@@ -427,6 +427,7 @@
       :editing-item="editingItem"
       :initial-medicine-id="initialAddMedicineId"
       :catalog="catalog"
+      :inventory-items="allItems"
       @saved="handleDialogSaved"
     />
   </div>
