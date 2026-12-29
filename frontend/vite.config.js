@@ -23,10 +23,7 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined
           const normalized = id.replace(/\\/g, '/')
-          if (
-            normalized.includes('/node_modules/html5-qrcode/') ||
-            normalized.includes('/node_modules/zxing-wasm/')
-          ) {
+          if (normalized.includes('/node_modules/zxing-wasm/')) {
             return 'scanner'
           }
           if (

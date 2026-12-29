@@ -26,14 +26,14 @@
 - **现代前端架构、偏好设置与无障碍体验（`shadcn-vue` + Tailwind CSS v4）**
   - **系统偏好设置抽屉与清单导出**：内置浅/深/跟随系统三态主题、标准（16px）/ 大字（18.5px）/ 超大（20px）三级字号、聚光高亮与减弱动效开关、默认成员/常用位置/默认入库入口及 **UTF-8 CSV 家庭药箱清单导出**
   - **看板全链路聚光定位与卡片快捷筛选**：点击看板临期/过期指标卡、预警行、状态图例或存放位置标签均可自动跳转至库存页并触发按状态分色聚光高亮后平滑淡回正常；卡片直显用法用量，点击有效成分或存放位置可一键筛选全药箱
-  - **路由懒加载与 WAI-ARIA 无障碍**：5 页路由懒加载、`html5-qrcode` 独立按需分包，零大包警告；Dialog / Sheet 支持焦点回退与 `Esc` 关闭，大字/超大模式严格落实 `44px` 最小触控热区
+  - **路由懒加载与 WAI-ARIA 无障碍**：5 页路由懒加载、`zxing-wasm` 离线 WASM 独立按需分包，零大包警告；Dialog / Sheet 支持焦点回退与 `Esc` 关闭，大字/超大模式严格落实 `44px` 最小触控热区
   - 支持 **`⌘K` / `Ctrl+K` 全局命令面板**、实时引擎耗时指示（`X-Process-Time-Ms`）；手机端（`≤768px`）自动切换顶栏抽屉 + 毛玻璃 5 栏底栏 + 2×2 卡片
 - **真实摄像头扫码 & 拍照 OCR 草稿加固**
-  - 集成按需加载的 `html5-qrcode` + 原生 `BarcodeDetector` + 正反镜像高对比度「截图强力识别」+「上传条码照片识别」
+  - 集成离线打包的 `zxing-wasm`（ZXing-C++ WebAssembly）+ 原生 `BarcodeDetector` 双引擎（后置主摄连续对焦、1.5×/2× 变焦、补光、90° 竖码与「上传条码照片识别」），命中后进入两步渐进式临床确认界面与快捷效期填报
   - 内置 `@vitejs/plugin-basic-ssl` 局域网 HTTPS，同一 Wi-Fi / 热点下手机浏览器可直接调起后置摄像头扫码与拍照
   - OCR 采用全目录最长匹配算法并识别多药歧义候选（`ambiguous_candidates`）、标注未校验/过期日期风险，强制触发人工核对后再入库
 - **按症状智能避坑找药**
-  - 内置 **16 组中文口语同义词**（如“拉肚子”→腹泻、“嗓子痛”→咽痛、“发热”→发烧），按药品去重、自动剔除已过期与成员禁忌药，并支持一键直通多药冲突检测
+  - 内置 **16 组中文口语同义词**（如“拉肚子”→腹泻、“嗓子痛”→咽痛、“发热”→发烧），按药品去重、自动剔除已过期与成员禁忌药，并支持一键直通多药冲突检测（单药进入时自动筛出药箱内冲突药品并支持一键加入联合复检）
 - **严谨契约、知识库与自动化测试保障**
   - 后端提供 **21 个业务 REST 接口 + `/api/health`**，实施严格枚举校验、更新防 `null` 覆盖及局域网私有网段 CORS 白名单策略
   - 首次启动幂等写入 **50 种家庭常备药、37 种标准有效成分、18 条 DDI 禁忌规则** 及 4 位示例成员
@@ -42,7 +42,7 @@
 ## 技术栈
 
 - **后端**：Python 3.13 + FastAPI + SQLAlchemy 2.1 + SQLite WAL（`GZipMiddleware` + `X-Process-Time-Ms`）
-- **前端**：Vue 3 + Vite 6 + **Tailwind CSS v4 + shadcn-vue (Reka UI) + Lucide + vue-sonner** + Axios + Vue Router（懒加载）+ `html5-qrcode`（按需分包）+ `@vitejs/plugin-basic-ssl`
+- **前端**：Vue 3 + Vite 6 + **Tailwind CSS v4 + shadcn-vue (Reka UI) + Lucide + vue-sonner** + Axios + Vue Router（懒加载）+ `zxing-wasm`（离线按需分包）+ `@vitejs/plugin-basic-ssl`
 - **测试**：pytest（52/52）+ httpx（FastAPI TestClient）
 
 ## 快速启动（Windows）
