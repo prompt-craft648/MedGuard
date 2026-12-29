@@ -293,15 +293,26 @@
                     <span class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                       {{ item.medicine.name }}
                     </span>
-                    <UiBadge
-                      v-if="item.status !== 'NORMAL'"
-                      :variant="getExpiryMeta(item).badgeVariant"
-                      size="sm"
-                      :dot="item.status !== 'USED_UP'"
-                      class="num-tabular"
-                    >
-                      {{ getExpiryMeta(item).shortLabel || getExpiryMeta(item).label }}
-                    </UiBadge>
+                    <div class="flex flex-wrap items-center gap-1">
+                      <UiBadge
+                        v-if="!isItemSelected(item.id) && relatedBoxConflictMap.has(item.id)"
+                        :variant="relatedBoxConflictMap.get(item.id).maxSeverity === 'HIGH' ? 'danger' : 'warning'"
+                        size="sm"
+                        dot
+                        :title="relatedBoxConflictMap.get(item.id).reasons.map((r) => r.title).join('；')"
+                      >
+                        {{ relatedBoxConflictMap.get(item.id).maxSeverity === 'HIGH' ? '与已选高危冲突' : '与已选冲突' }}
+                      </UiBadge>
+                      <UiBadge
+                        v-if="item.status !== 'NORMAL'"
+                        :variant="getExpiryMeta(item).badgeVariant"
+                        size="sm"
+                        :dot="item.status !== 'USED_UP'"
+                        class="num-tabular"
+                      >
+                        {{ getExpiryMeta(item).shortLabel || getExpiryMeta(item).label }}
+                      </UiBadge>
+                    </div>
                   </div>
 
                   <div
@@ -344,7 +355,8 @@
       </UiCard>
 
       <!-- Right Column: 4-Stage Rule Engine Safety Report -->
-      <UiCard padding="md" class="lg:col-span-7">
+      <div ref="reportCardRef" class="lg:col-span-7">
+      <UiCard padding="md">
         <template #header>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
@@ -484,6 +496,13 @@
                       检测药品：<strong class="font-medium text-zinc-900 dark:text-zinc-100">{{ (result.checked_medicines || []).join(' + ') }}</strong>
                     </span>
                   </div>
+
+                  <p
+                    v-if="selectedItemIds.length === 1 && result.overall_level === 'SAFE' && relatedBoxConflicts.length > 0"
+                    class="pt-1 text-xs font-medium leading-relaxed text-amber-800 dark:text-amber-300"
+                  >
+                    单药本身未触发效期或个体禁忌，但已自动排查出您药箱内有 {{ relatedBoxConflicts.length }} 种药品与它存在同服冲突，详见下方清单。
+                  </p>
                 </div>
               </div>
             </div>
@@ -496,6 +515,129 @@
             >
               <Info class="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
               <span>未指定家庭成员，已跳过第 3 层个体过敏与慢病禁忌校验</span>
+            </div>
+
+            <!-- Prominent Box-Wide Conflicting Drugs Panel (Single-Medicine Check Priority) -->
+            <div
+              v-if="selectedItemIds.length === 1 && relatedBoxConflicts.length > 0"
+              class="space-y-2.5"
+              aria-label="药箱内同服冲突药品清单"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-xs font-semibold tracking-wide text-zinc-900 dark:text-zinc-100">
+                    药箱内与该药存在同服冲突的药品
+                  </h3>
+                  <UiBadge
+                    :variant="relatedBoxConflicts.some((c) => c.maxSeverity === 'HIGH') ? 'danger' : 'warning'"
+                    size="sm"
+                    dot
+                    class="num-tabular"
+                  >
+                    共 {{ relatedBoxConflicts.length }} 种
+                  </UiBadge>
+                </div>
+
+                <UiButton
+                  v-if="relatedBoxConflicts.length > 1"
+                  variant="outline"
+                  size="sm"
+                  :disabled="checking"
+                  @click="addAllConflictingAndRecheck"
+                >
+                  <Plus class="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>全部加入联合检测</span>
+                </UiButton>
+              </div>
+
+              <div class="space-y-2.5">
+                <article
+                  v-for="entry in relatedBoxConflicts"
+                  :key="`box-conflict-${entry.item.id}`"
+                  :class="[
+                    'rounded-xl border p-3.5 transition-colors',
+                    entry.maxSeverity === 'HIGH'
+                      ? 'border-rose-200/90 bg-rose-50/40 dark:border-rose-900/60 dark:bg-rose-950/20'
+                      : 'border-amber-200/90 bg-amber-50/40 dark:border-amber-900/60 dark:bg-amber-950/20',
+                  ]"
+                >
+                  <div class="flex flex-wrap items-start justify-between gap-2.5">
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                          {{ entry.item.medicine.name }}
+                        </span>
+                        <UiBadge
+                          :variant="entry.maxSeverity === 'HIGH' ? 'danger' : 'warning'"
+                          size="sm"
+                          dot
+                        >
+                          {{ entry.maxSeverity === 'HIGH' ? '高危同服冲突' : '中危配伍冲突' }}
+                        </UiBadge>
+                        <UiBadge
+                          v-if="entry.item.status !== 'NORMAL'"
+                          :variant="getExpiryMeta(entry.item).badgeVariant"
+                          size="sm"
+                        >
+                          {{ getExpiryMeta(entry.item).shortLabel || getExpiryMeta(entry.item).label }}
+                        </UiBadge>
+                      </div>
+
+                      <div
+                        v-for="(reason, rIdx) in entry.reasons"
+                        :key="rIdx"
+                        class="space-y-0.5 text-xs leading-relaxed"
+                      >
+                        <div class="font-medium text-zinc-900 dark:text-zinc-100">
+                          <span
+                            :class="
+                              reason.severity === 'HIGH'
+                                ? 'text-rose-700 dark:text-rose-300'
+                                : 'text-amber-700 dark:text-amber-300'
+                            "
+                          >
+                            [{{ reason.layerLabel }}]
+                          </span>
+                          {{ reason.title }}
+                        </div>
+                        <div class="text-zinc-600 dark:text-zinc-300">
+                          {{ reason.detail }}
+                        </div>
+                        <div v-if="reason.advice" class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          建议：{{ reason.advice }}
+                        </div>
+                      </div>
+                    </div>
+
+                    <UiButton
+                      variant="default"
+                      size="sm"
+                      class="shrink-0"
+                      :disabled="checking"
+                      @click="addConflictingItemAndRecheck(entry.item.id)"
+                    >
+                      <Plus class="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>加入联合检测</span>
+                    </UiButton>
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <!-- External DDI Reference when Single Drug Has No In-Box Conflicts -->
+            <div
+              v-else-if="selectedItemIds.length === 1 && externalDdiReminders.length > 0"
+              class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3.5 py-3 text-xs leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-300"
+            >
+              <div class="font-semibold text-zinc-900 dark:text-zinc-100">
+                配伍禁忌参考（当前药箱内暂无其他冲突药品）
+              </div>
+              <p class="mt-1">
+                若后续外购药品，请避免与含以下成分的药品同服：
+                <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                  {{ externalDdiReminders.map((r) => `${r.otherIngredient}（${r.reaction_name}）`).join('；') }}
+                </span>
+              </p>
             </div>
 
             <!-- Tremor BarList-Style Daily Dose Ceiling Meters -->
@@ -661,6 +803,46 @@
               </div>
             </div>
 
+            <!-- Remaining Box Conflicts for Multi-Drug Checks -->
+            <div
+              v-if="selectedItemIds.length > 1 && relatedBoxConflicts.length > 0"
+              class="space-y-2 rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-3.5 dark:border-zinc-800 dark:bg-zinc-900/40"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                  药箱内另有 {{ relatedBoxConflicts.length }} 种未勾选药品与当前组合存在冲突
+                </span>
+                <button
+                  type="button"
+                  data-touch-exempt
+                  class="cursor-pointer text-xs font-medium text-zinc-600 underline-offset-2 hover:text-zinc-950 hover:underline dark:text-zinc-400 dark:hover:text-zinc-100"
+                  @click="addAllConflictingAndRecheck"
+                >
+                  全部加入复检
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="entry in relatedBoxConflicts"
+                  :key="`extra-conflict-${entry.item.id}`"
+                  type="button"
+                  data-touch-exempt
+                  :class="[
+                    'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
+                    entry.maxSeverity === 'HIGH'
+                      ? 'border-rose-200/90 bg-white text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:bg-zinc-950 dark:text-rose-300 dark:hover:bg-rose-950/40'
+                      : 'border-amber-200/90 bg-white text-amber-800 hover:bg-amber-50 dark:border-amber-900/60 dark:bg-zinc-950 dark:text-amber-300 dark:hover:bg-amber-950/40',
+                  ]"
+                  :title="entry.reasons.map((r) => `${r.title}（${r.detail}）`).join('；')"
+                  @click="addConflictingItemAndRecheck(entry.item.id)"
+                >
+                  <Plus class="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{{ entry.item.medicine.name }}</span>
+                  <span class="text-[11px] opacity-80">· {{ entry.reasons[0]?.title }}</span>
+                </button>
+              </div>
+            </div>
+
             <!-- Quiet Clinical Disclaimer -->
             <div class="flex items-start gap-2 border-t border-zinc-100 pt-3 text-xs leading-relaxed text-zinc-400 dark:border-zinc-800/80 dark:text-zinc-400">
               <Info class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -669,6 +851,7 @@
           </div>
         </div>
       </UiCard>
+      </div>
     </div>
 
     <!-- Recent Audit Logs Section -->
@@ -948,7 +1131,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 import {
@@ -960,6 +1143,7 @@ import {
   ClipboardList,
   Copy,
   Info,
+  Plus,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -1043,9 +1227,11 @@ const activeDemoId = ref(null)
 const checking = ref(false)
 const result = ref(null)
 const reportRunId = ref(0)
+const reportCardRef = ref(null)
 
 const copied = ref(false)
 let copyTimer = null
+let reportScrollTimer = null
 
 const logs = ref([])
 const logsLoading = ref(false)
@@ -1123,6 +1309,134 @@ const sortedWarnings = computed(() => {
   const list = result.value?.warnings || []
   const rank = (severity) => (severity === 'HIGH' ? 0 : severity === 'MEDIUM' ? 1 : 2)
   return [...list].sort((a, b) => rank(a.severity) - rank(b.severity))
+})
+
+const selectedItems = computed(() => {
+  const idSet = new Set(selectedItemIds.value)
+  return inventory.value.filter((item) => idSet.has(item.id))
+})
+
+const relatedBoxConflicts = computed(() => {
+  if (selectedItems.value.length === 0 || inventory.value.length === 0) return []
+  const selectedIdSet = new Set(selectedItemIds.value)
+  const rules = ddiRules.value || []
+  const findings = []
+
+  for (const candidate of inventory.value) {
+    if (selectedIdSet.has(candidate.id)) continue
+    if (candidate.status === 'USED_UP') continue
+    const candIngNames = (candidate.medicine?.ingredients || [])
+      .map((i) => String(i?.name || '').trim())
+      .filter(Boolean)
+    if (candIngNames.length === 0) continue
+    const candIngSet = new Set(candIngNames)
+
+    const reasons = []
+    const seenReasonKeys = new Set()
+
+    for (const sel of selectedItems.value) {
+      const selName = sel.medicine?.name || '已选药品'
+      const selIngNames = (sel.medicine?.ingredients || [])
+        .map((i) => String(i?.name || '').trim())
+        .filter(Boolean)
+
+      // Layer 1: Shared active ingredients (duplicate ingredient risk)
+      const shared = [...new Set(selIngNames.filter((name) => candIngSet.has(name)))]
+      if (shared.length > 0) {
+        const key = `DUP:${shared.sort().join('|')}`
+        if (!seenReasonKeys.has(key)) {
+          seenReasonKeys.add(key)
+          reasons.push({
+            layer: 'DUPLICATE_INGREDIENT',
+            layerLabel: '成分叠加',
+            severity: 'HIGH',
+            title: `共同含有「${shared.join('、')}」`,
+            detail: `与已选「${selName}」存在重复有效成分，同服易致剂量叠加超标`,
+            advice: '避免同时服用含相同有效成分的复方药品，请先点击「加入联合检测」核算日安全极量。',
+          })
+        }
+      }
+
+      // Layer 2: Deterministic DDI rules
+      const selIngSet = new Set(selIngNames)
+      for (const rule of rules) {
+        const a = String(rule.ingredient_a || '').trim()
+        const b = String(rule.ingredient_b || '').trim()
+        let pairText = ''
+        if (selIngSet.has(a) && candIngSet.has(b)) {
+          pairText = `${selName}（含${a}）↔ ${candidate.medicine?.name}（含${b}）`
+        } else if (selIngSet.has(b) && candIngSet.has(a)) {
+          pairText = `${selName}（含${b}）↔ ${candidate.medicine?.name}（含${a}）`
+        }
+        if (pairText) {
+          const key = `DDI:${rule.id}:${pairText}`
+          if (!seenReasonKeys.has(key)) {
+            seenReasonKeys.add(key)
+            reasons.push({
+              layer: 'DDI',
+              layerLabel: '配伍禁忌',
+              severity: rule.severity === 'HIGH' ? 'HIGH' : 'MEDIUM',
+              title: rule.reaction_name || '存在配伍禁忌',
+              detail: pairText,
+              advice: rule.advice || '',
+            })
+          }
+        }
+      }
+    }
+
+    if (reasons.length > 0) {
+      reasons.sort((a, b) => (a.severity === 'HIGH' ? 0 : 1) - (b.severity === 'HIGH' ? 0 : 1))
+      const maxSeverity = reasons.some((r) => r.severity === 'HIGH') ? 'HIGH' : 'MEDIUM'
+      findings.push({
+        item: candidate,
+        maxSeverity,
+        reasons,
+      })
+    }
+  }
+
+  return findings.sort((a, b) => {
+    const sevDiff = (a.maxSeverity === 'HIGH' ? 0 : 1) - (b.maxSeverity === 'HIGH' ? 0 : 1)
+    if (sevDiff !== 0) return sevDiff
+    return b.reasons.length - a.reasons.length
+  })
+})
+
+const relatedBoxConflictMap = computed(() => {
+  const map = new Map()
+  for (const entry of relatedBoxConflicts.value) {
+    map.set(entry.item.id, entry)
+  }
+  return map
+})
+
+const externalDdiReminders = computed(() => {
+  if (selectedItems.value.length !== 1) return []
+  const selIngSet = new Set(
+    (selectedItems.value[0].medicine?.ingredients || [])
+      .map((i) => String(i?.name || '').trim())
+      .filter(Boolean),
+  )
+  if (selIngSet.size === 0) return []
+  const reminders = []
+  const seen = new Set()
+  for (const rule of ddiRules.value || []) {
+    const a = String(rule.ingredient_a || '').trim()
+    const b = String(rule.ingredient_b || '').trim()
+    let otherIngredient = ''
+    if (selIngSet.has(a) && !selIngSet.has(b)) otherIngredient = b
+    else if (selIngSet.has(b) && !selIngSet.has(a)) otherIngredient = a
+    if (otherIngredient && !seen.has(`${otherIngredient}:${rule.reaction_name}`)) {
+      seen.add(`${otherIngredient}:${rule.reaction_name}`)
+      reminders.push({
+        otherIngredient,
+        reaction_name: rule.reaction_name,
+        severity: rule.severity,
+      })
+    }
+  }
+  return reminders
 })
 
 const ddiRulesCount = computed(() => ddiRules.value.length || 18)
@@ -1349,9 +1663,49 @@ function openDdiDrawer() {
   }
 }
 
+function scrollToReportIfMobile(withTransitionRetry = false) {
+  if (typeof window === 'undefined' || window.innerWidth >= 1024) return
+  const doScroll = () => {
+    const el = reportCardRef.value
+    if (!el || typeof el.getBoundingClientRect !== 'function') return
+    const rect = el.getBoundingClientRect()
+    const top = Math.max(0, window.scrollY + rect.top - 76)
+    window.scrollTo({ top, behavior: 'smooth' })
+  }
+  nextTick(() => {
+    doScroll()
+    if (withTransitionRetry) {
+      if (reportScrollTimer) clearTimeout(reportScrollTimer)
+      reportScrollTimer = setTimeout(doScroll, 240)
+    }
+  })
+}
+
+async function addConflictingItemAndRecheck(itemId) {
+  if (!itemId || checking.value) return
+  activeDemoId.value = null
+  if (!selectedItemIds.value.includes(itemId)) {
+    selectedItemIds.value = [...selectedItemIds.value, itemId]
+  }
+  await runCheck({ scrollOnMobile: true })
+}
+
+async function addAllConflictingAndRecheck() {
+  if (checking.value || relatedBoxConflicts.value.length === 0) return
+  activeDemoId.value = null
+  const merged = new Set(selectedItemIds.value)
+  for (const entry of relatedBoxConflicts.value) {
+    merged.add(entry.item.id)
+  }
+  selectedItemIds.value = [...merged]
+  await runCheck({ scrollOnMobile: true })
+}
+
 function applyRoutePreselection() {
   const rawMemberId = route.query.member_id
   const rawItemId = route.query.item_id
+  const rawLogMeds = route.query.log_meds
+  const rawLogMember = route.query.log_member
   let preselectedMedName = ''
   let hasPreselectedItem = false
 
@@ -1359,6 +1713,35 @@ function applyRoutePreselection() {
     rawMemberId !== undefined && rawMemberId !== null && String(rawMemberId).trim() !== ''
   const hasItemParam =
     rawItemId !== undefined && rawItemId !== null && String(rawItemId).trim() !== ''
+  const hasLogMedsParam =
+    rawLogMeds !== undefined && rawLogMeds !== null && String(rawLogMeds).trim() !== ''
+
+  if (hasLogMedsParam) {
+    const names = String(rawLogMeds)
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const matchedIds = []
+    for (const name of names) {
+      const found = inventory.value.find((it) => it.medicine?.name === name)
+      if (found && !matchedIds.includes(found.id)) {
+        matchedIds.push(found.id)
+      }
+    }
+    if (matchedIds.length > 0) {
+      activeDemoId.value = null
+      selectedItemIds.value = matchedIds
+      const logMemberName = String(rawLogMember || '').trim()
+      if (logMemberName) {
+        const matchedMember = members.value.find((m) => m.name === logMemberName)
+        selectedMemberId.value = matchedMember ? matchedMember.id : null
+      } else {
+        selectedMemberId.value = null
+      }
+      preselectNotice.value = `已载入历史检测记录（${names.join(' + ')}）并重新生成完整报告`
+      return true
+    }
+  }
 
   if (hasMemberParam) {
     const parsedMember = Number.parseInt(String(rawMemberId), 10)
@@ -1387,7 +1770,11 @@ function applyRoutePreselection() {
   }
 
   if (preselectedMedName) {
-    preselectNotice.value = `已预选「${preselectedMedName}」并自动执行核验，可继续勾选拟同服的其他药品再次检测`
+    const conflictCount = relatedBoxConflicts.value.length
+    preselectNotice.value =
+      conflictCount > 0
+        ? `已预选「${preselectedMedName}」，并自动筛出药箱内 ${conflictCount} 种存在同服冲突的药品，可在报告中一键加入联合检测`
+        : `已预选「${preselectedMedName}」并自动执行核验，可继续勾选拟同服的其他药品再次检测`
   }
 
   return hasPreselectedItem
@@ -1397,13 +1784,17 @@ async function loadData() {
   initialLoading.value = true
   initError.value = ''
   try {
-    const [mList, invList] = await Promise.all([membersApi.list(), inventoryApi.list()])
+    const [mList, invList] = await Promise.all([
+      membersApi.list(),
+      inventoryApi.list(),
+      loadDdiRules(false),
+    ])
     members.value = mList
     inventory.value = invList
     const shouldAutoCheck = applyRoutePreselection()
-    await Promise.all([loadLogs(), loadDdiRules(false)])
+    await loadLogs()
     if (shouldAutoCheck && selectedItemIds.value.length > 0) {
-      await runCheck()
+      await runCheck({ scrollOnMobile: true, withTransitionRetry: true })
     }
   } catch (err) {
     initError.value = extractApiError(err, '药箱与成员数据加载失败，请检查网络连接后重试')
@@ -1425,18 +1816,20 @@ watch(
 )
 
 watch(
-  () => [route.query.member_id, route.query.item_id],
+  () => [route.query.member_id, route.query.item_id, route.query.log_meds, route.query.log_member],
   async () => {
     if (inventory.value.length > 0 || members.value.length > 0) {
       const shouldAutoCheck = applyRoutePreselection()
       if (shouldAutoCheck && selectedItemIds.value.length > 0) {
-        await runCheck()
+        await runCheck({ scrollOnMobile: true, withTransitionRetry: true })
       }
     }
   },
 )
 
-async function runCheck() {
+async function runCheck(options = {}) {
+  const { scrollOnMobile = true, withTransitionRetry = false } =
+    options && typeof options === 'object' && !('isTrusted' in options) ? options : {}
   if (selectedItemIds.value.length === 0) {
     toast.warning('请至少勾选 1 种药品后再开始检测')
     return
@@ -1449,6 +1842,9 @@ async function runCheck() {
     if (request === revision) {
       result.value = report
       reportRunId.value++
+      if (scrollOnMobile) {
+        scrollToReportIfMobile(withTransitionRetry)
+      }
       await loadLogs()
     }
   } catch (err) {
@@ -1606,5 +2002,6 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (copyTimer) clearTimeout(copyTimer)
+  if (reportScrollTimer) clearTimeout(reportScrollTimer)
 })
 </script>

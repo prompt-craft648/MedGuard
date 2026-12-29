@@ -807,7 +807,7 @@
               <button
                 type="button"
                 class="block w-full cursor-pointer rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15 dark:hover:bg-zinc-900/70 dark:focus-visible:ring-zinc-100/20"
-                @click="router.push('/conflict')"
+                @click="goToSafetyLog(log)"
               >
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex min-w-0 items-center gap-2">
@@ -980,6 +980,19 @@ function goToLocation(loc) {
     path: '/inventory',
     query: { q: loc, spotlight: 'ALL' },
   })
+}
+
+function goToSafetyLog(log) {
+  const meds = Array.isArray(log?.checked_medicines) ? log.checked_medicines.filter(Boolean) : []
+  if (meds.length === 0) {
+    router.push('/conflict')
+    return
+  }
+  const query = { log_meds: meds.join('|') }
+  if (log?.member_name && log.member_name !== '未指定成员') {
+    query.log_member = log.member_name
+  }
+  router.push({ path: '/conflict', query })
 }
 
 function logDotClass(level) {

@@ -442,7 +442,7 @@ def init_db_and_seed(db: Session, today: date | None = None) -> None:
             "ings": [("维生素C", 1000, "每片")],
         },
         {
-            "barcode": "6901234000318",
+            "barcode": "6900372305069",
             "approval": "国药准字Z44020709",
             "name": "小柴胡颗粒",
             "generic": "小柴胡颗粒",

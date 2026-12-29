@@ -113,7 +113,7 @@
               size="sm"
               :loading="scannerStarting"
               :disabled="intakeBusy || barcodeDecoding"
-              @click="startScanner"
+              @click="startScanner()"
             >
               <Camera class="h-3.5 w-3.5" aria-hidden="true" />
               <span>开启摄像头扫码</span>
@@ -156,10 +156,10 @@
 
             <select
               v-if="availableCameras.length > 1"
-              v-model="selectedCameraId"
-              :disabled="scannerActive"
+              :value="selectedCameraId"
               aria-label="选择摄像头设备"
-              class="h-8 max-w-[200px] rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-700 focus:border-zinc-400 focus:outline-none disabled:opacity-55 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+              class="h-8 max-w-[200px] rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-700 focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+              @change="switchCamera($event.target.value)"
             >
               <option
                 v-for="cam in availableCameras"
@@ -184,15 +184,83 @@
           <!-- Live Barcode Reader Viewport -->
           <div
             v-show="scannerActive"
-            class="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-950/95 p-2 dark:border-zinc-800"
+            class="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-950 p-2 dark:border-zinc-800"
           >
             <div
               id="medbox-barcode-reader"
-              class="barcode-reader min-h-[210px] w-full overflow-hidden rounded-lg"
-            />
+              class="barcode-reader relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-black sm:aspect-[16/10]"
+              @click="triggerRefocus"
+            >
+              <video
+                ref="barcodeVideoRef"
+                class="h-full w-full object-cover"
+                autoplay
+                playsinline
+                muted
+              />
+
+              <!-- Clinical Scan Reticle Overlay -->
+              <div
+                class="pointer-events-none absolute inset-0 flex items-center justify-center"
+                aria-hidden="true"
+              >
+                <div class="relative h-[58%] w-[86%] rounded-lg border border-white/30 shadow-[0_0_0_9999px_rgba(0,0,0,0.34)]">
+                  <span class="absolute -top-0.5 -left-0.5 h-4 w-4 rounded-tl border-t-2 border-l-2 border-emerald-400" />
+                  <span class="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-tr border-t-2 border-r-2 border-emerald-400" />
+                  <span class="absolute -bottom-0.5 -left-0.5 h-4 w-4 rounded-bl border-b-2 border-l-2 border-emerald-400" />
+                  <span class="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-br border-b-2 border-r-2 border-emerald-400" />
+                  <span class="barcode-scan-line absolute inset-x-2 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-emerald-400/90 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+                </div>
+              </div>
+
+              <!-- Live Status Pill + Zoom / Torch Controls -->
+              <div class="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 rounded-md bg-black/65 px-2 py-1 text-[11px] font-medium text-zinc-100 backdrop-blur-xs">
+                  <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                  <span class="num-tabular">{{ scannerResolution || '高清对焦中' }}</span>
+                </span>
+
+                <div class="flex items-center gap-1" @click.stop>
+                  <template v-if="zoomSupported && zoomOptions.length > 1">
+                    <button
+                      v-for="z in zoomOptions"
+                      :key="z"
+                      type="button"
+                      data-compact
+                      :class="
+                        cn(
+                          'num-tabular cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold backdrop-blur-xs transition-colors',
+                          Math.abs(zoomLevel - z) < 0.15
+                            ? 'bg-emerald-500 text-zinc-950'
+                            : 'bg-black/60 text-zinc-100 hover:bg-black/80',
+                        )
+                      "
+                      @click="setZoom(z)"
+                    >
+                      {{ z }}×
+                    </button>
+                  </template>
+                  <button
+                    v-if="torchSupported"
+                    type="button"
+                    data-compact
+                    :class="
+                      cn(
+                        'cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium backdrop-blur-xs transition-colors',
+                        torchEnabled
+                          ? 'bg-amber-400 text-zinc-950'
+                          : 'bg-black/60 text-zinc-100 hover:bg-black/80',
+                      )
+                    "
+                    @click="toggleTorch"
+                  >
+                    {{ torchEnabled ? '关灯' : '补光' }}
+                  </button>
+                </div>
+              </div>
+            </div>
             <p class="mt-2 px-1 text-center text-[11px] leading-relaxed text-zinc-300">
-              正在实时扫描<span v-if="scannerResolution" class="num-tabular">（{{ scannerResolution }}）</span>…
-              建议药盒距镜头 20～30cm、条码水平且光线充足；若对焦模糊可点「截图强力识别」或「上传条码照片识别」
+              正在自动识别条码（{{ scannerEngine }}）… 将 69 条码对准框内（横竖均可），轻点画面可重新对焦；近距模糊时可点 1.5×/2× 放大
             </p>
           </div>
         </div>
@@ -816,6 +884,10 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  initialMedicineId: {
+    type: Number,
+    default: null,
+  },
   catalog: {
     type: Array,
     default: () => [],
@@ -984,15 +1056,26 @@ let stopBarcodeRef = async () => {}
 let stopOcrRef = async () => {}
 
 const {
+  videoRef: barcodeVideoRef,
   scannerActive,
   scannerStarting,
   barcodeDecoding,
   scannerResolution,
+  scannerEngine,
   cameraError,
   availableCameras,
   selectedCameraId,
+  zoomSupported,
+  zoomLevel,
+  zoomOptions,
+  torchSupported,
+  torchEnabled,
+  setZoom,
+  toggleTorch,
+  triggerRefocus,
   startScanner,
   stopScanner,
+  switchCamera,
   captureAndDecode,
   decodeImageFile,
   clearError: clearBarcodeError,
@@ -1001,7 +1084,7 @@ const {
   onBeforeStart: () => stopOcrRef(),
   onDecoded: async (code) => {
     barcodeInput.value = code
-    toast.success(`已扫描到条码：${code}`)
+    toast.success(`已自动扫入条码：${code}`)
     await handleBarcodeScan()
   },
 })
@@ -1242,8 +1325,10 @@ function initializeForm() {
     form.location = props.editingItem.location || '客厅药箱'
     form.batch_no = props.editingItem.batch_no || ''
   } else {
-    addMode.value = preferences.defaultAddMode || 'barcode'
-    form.medicine_id = null
+    const prefillId = Number(props.initialMedicineId)
+    const hasPrefill = Number.isInteger(prefillId) && prefillId > 0
+    addMode.value = hasPrefill ? 'manual' : (preferences.defaultAddMode || 'barcode')
+    form.medicine_id = hasPrefill ? prefillId : null
     form.expiry_date = ''
     form.quantity = 1
     form.unit = '盒'
@@ -1345,7 +1430,24 @@ onBeforeUnmount(() => {
 <style scoped>
 .barcode-reader :deep(video) {
   width: 100%;
+  height: 100%;
   border-radius: 0.5rem;
   object-fit: cover;
+}
+
+.barcode-scan-line {
+  animation: barcode-sweep 2.1s ease-in-out infinite;
+}
+
+@keyframes barcode-sweep {
+  0%,
+  100% {
+    transform: translateY(-34px);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateY(34px);
+    opacity: 1;
+  }
 }
 </style>

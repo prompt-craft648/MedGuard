@@ -14,13 +14,19 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  optimizeDeps: {
+    exclude: ['zxing-wasm'],
+  },
   build: {
     rollupOptions: {
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined
           const normalized = id.replace(/\\/g, '/')
-          if (normalized.includes('/node_modules/html5-qrcode/')) {
+          if (
+            normalized.includes('/node_modules/html5-qrcode/') ||
+            normalized.includes('/node_modules/zxing-wasm/')
+          ) {
             return 'scanner'
           }
           if (

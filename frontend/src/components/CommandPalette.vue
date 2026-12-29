@@ -85,16 +85,16 @@
             >
               页面导航
             </div>
-            <div
+            <button
               v-for="item in filteredPages"
               :id="`cmdk-opt-${item._index}`"
               :key="item.id"
+              type="button"
               :data-cmd-index="item._index"
               role="option"
               :aria-selected="activeIndex === item._index ? 'true' : 'false'"
               :class="itemRowClass(item._index)"
               @mouseenter="activeIndex = item._index"
-              @mousedown.prevent
               @click="executeItem(item)"
             >
               <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200/80 bg-zinc-50 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
@@ -109,7 +109,7 @@
                 </span>
               </span>
               <ArrowRight class="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
-            </div>
+            </button>
           </div>
 
           <!-- Group 2: Quick Safety Actions -->
@@ -125,16 +125,16 @@
             >
               快捷安全操作
             </div>
-            <div
+            <button
               v-for="item in filteredActions"
               :id="`cmdk-opt-${item._index}`"
               :key="item.id"
+              type="button"
               :data-cmd-index="item._index"
               role="option"
               :aria-selected="activeIndex === item._index ? 'true' : 'false'"
               :class="itemRowClass(item._index)"
               @mouseenter="activeIndex = item._index"
-              @mousedown.prevent
               @click="executeItem(item)"
             >
               <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200/80 bg-zinc-50 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
@@ -151,7 +151,7 @@
               <span class="shrink-0 rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
                 {{ item.tag }}
               </span>
-            </div>
+            </button>
           </div>
 
           <!-- Group 3: Medicine Catalog Search -->
@@ -185,32 +185,54 @@
               :aria-selected="activeIndex === item._index ? 'true' : 'false'"
               :class="itemRowClass(item._index)"
               @mouseenter="activeIndex = item._index"
-              @mousedown.prevent
-              @click="executeItem(item)"
             >
-              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200/80 bg-zinc-50 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
-                <Pill class="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-              <div class="min-w-0 flex-1 text-left">
-                <div class="flex items-center gap-2">
-                  <span class="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                    {{ item.medicine.name }}
-                  </span>
-                  <span class="shrink-0 text-[11px] text-zinc-500 tabular-nums dark:text-zinc-400">
-                    {{ item.medicine.specification }}
-                  </span>
+              <button
+                type="button"
+                data-touch-exempt
+                class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left focus:outline-none"
+                @click="executeItem(item)"
+              >
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200/80 bg-zinc-50 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                  <Pill class="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <div class="min-w-0 flex-1 text-left">
+                  <div class="flex items-center gap-1.5">
+                    <span class="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                      {{ item.medicine.name }}
+                    </span>
+                    <span
+                      v-if="stockByMedicineId.has(item.medicine.id)"
+                      class="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    >
+                      在库
+                    </span>
+                    <span class="hidden shrink-0 text-[11px] text-zinc-500 tabular-nums sm:inline dark:text-zinc-400">
+                      {{ item.medicine.specification }}
+                    </span>
+                  </div>
+                  <div class="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                    {{ formatIngredients(item.medicine) }}
+                  </div>
                 </div>
-                <div class="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                  {{ formatIngredients(item.medicine) }}
-                </div>
-              </div>
-              <span
+              </button>
+              <button
+                v-if="stockByMedicineId.has(item.medicine.id)"
+                type="button"
+                data-touch-exempt
                 class="shrink-0 cursor-pointer rounded-md border border-zinc-200/80 bg-white px-2 py-1 text-[11px] font-medium text-zinc-600 transition-colors hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                @mousedown.prevent.stop
-                @click.stop="goToConflict()"
+                @click.stop="goToConflict(stockByMedicineId.get(item.medicine.id))"
               >
                 测冲突
-              </span>
+              </button>
+              <button
+                v-else
+                type="button"
+                data-touch-exempt
+                class="shrink-0 cursor-pointer rounded-md border border-zinc-200/80 bg-white px-2 py-1 text-[11px] font-medium text-zinc-600 transition-colors hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                @click.stop="executeItem(item)"
+              >
+                去入库
+              </button>
             </div>
           </div>
         </template>
@@ -230,7 +252,7 @@
             确认跳转
           </span>
         </div>
-        <span>点击药品可检索药箱库存</span>
+        <span>点击在库药可定位，未入库药可一键入库</span>
       </div>
     </div>
   </UiDialog>
@@ -254,7 +276,7 @@ import {
   Users,
   X,
 } from 'lucide-vue-next'
-import { medicinesApi } from '@/api'
+import { inventoryApi, medicinesApi } from '@/api'
 import { cn } from '@/lib/utils'
 import UiDialog from '@/components/ui/UiDialog.vue'
 
@@ -274,6 +296,7 @@ const query = ref('')
 const activeIndex = ref(0)
 
 const catalog = ref([])
+const stockByMedicineId = ref(new Map())
 const remoteMatches = ref(null)
 const loadingCatalog = ref(false)
 let catalogLoaded = false
@@ -531,6 +554,22 @@ function handleCloseAutoFocus(event) {
 }
 
 async function ensureCatalogLoaded() {
+  // Always refresh stock map on open so "在库 / 去入库" status is live
+  inventoryApi
+    .list()
+    .then((rows) => {
+      const next = new Map()
+      if (Array.isArray(rows)) {
+        for (const r of rows) {
+          if (r?.medicine?.id && !next.has(r.medicine.id)) {
+            next.set(r.medicine.id, r.id)
+          }
+        }
+      }
+      stockByMedicineId.value = next
+    })
+    .catch(() => {})
+
   if (catalogLoaded || loadingCatalog.value) return
   loadingCatalog.value = true
   try {
@@ -566,13 +605,22 @@ function executeItem(item) {
     return
   }
   if (item.type === 'medicine') {
-    router.push({ path: '/inventory', query: { q: item.medicine.name, spotlight: 'ALL' } })
+    const stockId = stockByMedicineId.value.get(item.medicine.id)
+    if (stockId) {
+      router.push({ path: '/inventory', query: { highlight: String(stockId) } })
+    } else {
+      router.push({ path: '/inventory', query: { action: 'add', medicine_id: String(item.medicine.id) } })
+    }
     close()
   }
 }
 
-function goToConflict() {
-  router.push('/conflict')
+function goToConflict(inventoryItemId = null) {
+  if (inventoryItemId) {
+    router.push({ path: '/conflict', query: { item_id: String(inventoryItemId) } })
+  } else {
+    router.push('/conflict')
+  }
   close()
 }
 

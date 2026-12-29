@@ -36,7 +36,12 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior() {
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.path === from.path) return false
+    if (to.query.highlight || to.query.spotlight || to.query.item_id || to.query.log_meds) {
+      return false
+    }
     return { top: 0, behavior: 'smooth' }
   },
 })

@@ -439,26 +439,41 @@
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
-                <strong class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                <button
+                  type="button"
+                  data-touch-exempt
+                  class="cursor-pointer text-left text-sm font-semibold text-zinc-900 underline-offset-2 hover:underline dark:text-zinc-100"
+                  @click="goToInventoryItem(item.inventory_item.id)"
+                >
                   {{ item.inventory_item.medicine.name }}
-                </strong>
+                </button>
                 <span class="text-xs text-zinc-400 dark:text-zinc-400">
                   {{ item.inventory_item.location }}
                 </span>
               </div>
 
-              <UiBadge
-                v-if="item.inventory_item.status === 'EXPIRED'"
-                :variant="getExpiryMeta(item.inventory_item).badgeVariant"
-                size="sm"
-                dot
-                class="num-tabular"
-              >
-                {{ getExpiryMeta(item.inventory_item).label }}
-              </UiBadge>
-              <UiBadge v-else variant="danger" size="sm" dot>
-                个体禁忌拦截
-              </UiBadge>
+              <div class="flex items-center gap-2">
+                <UiBadge
+                  v-if="item.inventory_item.status === 'EXPIRED'"
+                  :variant="getExpiryMeta(item.inventory_item).badgeVariant"
+                  size="sm"
+                  dot
+                  class="num-tabular"
+                >
+                  {{ getExpiryMeta(item.inventory_item).label }}
+                </UiBadge>
+                <UiBadge v-else variant="danger" size="sm" dot>
+                  个体禁忌拦截
+                </UiBadge>
+                <button
+                  type="button"
+                  data-touch-exempt
+                  class="cursor-pointer text-xs font-medium text-rose-700 hover:underline dark:text-rose-300"
+                  @click="goToInventoryItem(item.inventory_item.id)"
+                >
+                  去药箱处理 →
+                </button>
+              </div>
             </div>
 
             <div
@@ -617,6 +632,11 @@ function selectMember(id) {
 function quickSearch(s) {
   symptom.value = s
   search()
+}
+
+function goToInventoryItem(itemId) {
+  if (!itemId) return
+  router.push({ path: '/inventory', query: { highlight: String(itemId) } })
 }
 
 function goToConflictCheck(item) {

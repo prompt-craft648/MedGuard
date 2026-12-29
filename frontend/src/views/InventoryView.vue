@@ -425,6 +425,7 @@
     <InventoryAddDialog
       v-model:open="dialogOpen"
       :editing-item="editingItem"
+      :initial-medicine-id="initialAddMedicineId"
       :catalog="catalog"
       @saved="handleDialogSaved"
     />
@@ -465,6 +466,8 @@ const highlightedIds = ref([])
 const pendingHighlightId = ref(null)
 const pendingSpotlight = ref('')
 const pendingOpenAdd = ref(false)
+const pendingAddMedicineId = ref(null)
+const initialAddMedicineId = ref(null)
 const consumingIds = reactive({})
 const updatingQtyIds = reactive({})
 const batchClearOpen = ref(false)
@@ -478,6 +481,7 @@ const editingItem = ref(null)
 let inventoryRequest = 0
 let activeAbortController = null
 let highlightTimer = null
+let scrollRetryTimer = null
 
 function initialViewMode() {
   if (typeof window !== 'undefined' && window.innerWidth <= 768) return 'card'
@@ -610,22 +614,43 @@ function stripTransientQueryKeys(keys) {
   router.replace({ path: route.path, query: nextQuery }).catch(() => {})
 }
 
+function scrollToInventoryCard(targetId, instant = false) {
+  if (typeof document === 'undefined' || !targetId) return
+  const el = document.querySelector(`[data-inventory-id="${targetId}"]`)
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const headerOffset = 84
+  const targetTop = Math.max(0, window.scrollY + rect.top - headerOffset)
+  window.scrollTo({
+    top: targetTop,
+    behavior: instant || preferences.reduceMotion ? 'auto' : 'smooth',
+  })
+}
+
 async function runSpotlightAnimation(ids, scrollTargetId = null) {
   if (!ids.length) return
   if (highlightTimer) {
     clearTimeout(highlightTimer)
     highlightTimer = null
   }
+  if (scrollRetryTimer) {
+    clearTimeout(scrollRetryTimer)
+    scrollRetryTimer = null
+  }
 
   const targetId = scrollTargetId ?? ids[0]
+  const performScroll = () => {
+    scrollToInventoryCard(targetId)
+    // Re-settle after route page-fade transition finishes on mobile browsers
+    scrollRetryTimer = setTimeout(() => {
+      scrollToInventoryCard(targetId)
+      scrollRetryTimer = null
+    }, 240)
+  }
+
   if (!preferences.spotlightEnabled) {
     await nextTick()
-    if (typeof document !== 'undefined' && targetId) {
-      const el = document.querySelector(`[data-inventory-id="${targetId}"]`)
-      if (el && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ behavior: preferences.reduceMotion ? 'auto' : 'smooth', block: 'center' })
-      }
-    }
+    requestAnimationFrame(performScroll)
     return
   }
 
@@ -634,13 +659,7 @@ async function runSpotlightAnimation(ids, scrollTargetId = null) {
   await nextTick()
   highlightedIds.value = ids
   await nextTick()
-
-  if (typeof document !== 'undefined' && targetId) {
-    const el = document.querySelector(`[data-inventory-id="${targetId}"]`)
-    if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ behavior: preferences.reduceMotion ? 'auto' : 'smooth', block: 'center' })
-    }
-  }
+  requestAnimationFrame(performScroll)
 
   const maxStagger = Math.min(ids.length - 1, 5) * 65
   highlightTimer = setTimeout(() => {
@@ -751,9 +770,11 @@ async function loadInventory() {
       activateGroupSpotlight(pendingSpotlight.value)
     }
     if (pendingOpenAdd.value) {
+      const prefillId = pendingAddMedicineId.value
       pendingOpenAdd.value = false
-      stripTransientQueryKeys(['action'])
-      openAddDialog()
+      pendingAddMedicineId.value = null
+      stripTransientQueryKeys(['action', 'medicine_id'])
+      openAddDialog(prefillId)
     }
   } catch (err) {
     if (isAbortError(err) || request !== inventoryRequest) return
@@ -881,14 +902,17 @@ async function confirmDeleteItem() {
   }
 }
 
-function openAddDialog() {
+function openAddDialog(prefillMedicineId = null) {
   editingItem.value = null
+  const numericId = Number(prefillMedicineId)
+  initialAddMedicineId.value = Number.isInteger(numericId) && numericId > 0 ? numericId : null
   if (!catalog.value.length) loadCatalog()
   dialogOpen.value = true
 }
 
 function openEditDialog(row) {
   editingItem.value = row
+  initialAddMedicineId.value = null
   dialogOpen.value = true
 }
 
@@ -916,17 +940,20 @@ function applyRouteQuery(query, allowClear = false) {
     activateGroupSpotlight(query.spotlight)
   }
   if (query.action === 'add') {
+    const medId = Number(query.medicine_id)
+    const validMedId = Number.isInteger(medId) && medId > 0 ? medId : null
     if (hasLoadedOnce.value) {
-      stripTransientQueryKeys(['action'])
-      openAddDialog()
+      stripTransientQueryKeys(['action', 'medicine_id'])
+      openAddDialog(validMedId)
     } else {
       pendingOpenAdd.value = true
+      pendingAddMedicineId.value = validMedId
     }
   }
 }
 
 watch(
-  () => [route.query.q, route.query.status, route.query.highlight, route.query.spotlight, route.query.action],
+  () => [route.query.q, route.query.status, route.query.highlight, route.query.spotlight, route.query.action, route.query.medicine_id],
   () => applyRouteQuery(route.query, true),
 )
 
@@ -941,6 +968,10 @@ onBeforeUnmount(() => {
   if (highlightTimer) {
     clearTimeout(highlightTimer)
     highlightTimer = null
+  }
+  if (scrollRetryTimer) {
+    clearTimeout(scrollRetryTimer)
+    scrollRetryTimer = null
   }
   if (activeAbortController) {
     activeAbortController.abort()
